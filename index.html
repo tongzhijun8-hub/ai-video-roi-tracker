@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 视频算力成本与投放效果追踪工具（Seedance 经营看板）</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2329;
+      --muted: #646a73;
+      --border: #dee0e3;
+      --primary: #3370ff;
+      --primary-hover: #245bdb;
+      --primary-light: #e8f0ff;
+      --green: #00b42a;
+      --green-bg: #e8ffea;
+      --yellow: #ff7d00;
+      --yellow-bg: #fff7e8;
+      --red: #f53f3f;
+      --red-bg: #ffece8;
+      --radius: 10px;
+      --shadow: 0 2px 10px rgba(31, 35, 41, 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 14px;
+    }
+
+    /* 顶部栏 */
+    header {
+      background: #141926;
+      color: #fff;
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand h1 { font-size: 18px; font-weight: 600; letter-spacing: 0.3px; }
+    .brand p { font-size: 12px; color: #a9b2c3; margin-top: 2px; }
+    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* 导航标签 */
+    nav {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 13px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--primary); }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      font-weight: 600;
+    }
+
+    main { max-width: 1320px; margin: 22px auto; padding: 0 24px 48px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* 按钮 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+    .btn-dark {
+      background: rgba(255,255,255,0.12);
+      border-color: rgba(255,255,255,0.2);
+      color: #fff;
+    }
+    .btn-dark:hover { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.35); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* 卡片与栅格 */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .card-sub { font-size: 12px; color: var(--muted); }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* KPI 卡片 */
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 24px; font-weight: 700; color: var(--text); letter-spacing: -0.5px; }
+    .kpi-desc { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .kpi-highlight { color: var(--primary); }
+
+    /* 筛选与阈值栏 */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      margin-bottom: 18px;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .control-group label { color: var(--muted); white-space: nowrap; }
+    select, input[type="number"], input[type="text"], input[type="date"], textarea {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+    select:focus, input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(51, 112, 255, 0.12);
+    }
+
+    /* 表格 */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid #eef0f3;
+      white-space: nowrap;
+    }
+    th {
+      background: #f8f9fb;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+    }
+    tbody tr:hover { background: #fafcff; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* 状态徽标 */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-yellow { background: var(--yellow-bg); color: var(--yellow); }
+    .badge-red { background: var(--red-bg); color: var(--red); }
+    .badge-blue { background: var(--primary-light); color: var(--primary); }
+    .badge-gray { background: #f0f1f3; color: var(--muted); }
+
+    /* 提示条 */
+    .alert {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .alert-warn { background: var(--yellow-bg); border: 1px solid #ffd591; color: #ad4e00; }
+    .alert-info { background: var(--primary-light); border: 1px solid #adc6ff; color: #1d39c4; }
+
+    /* 进度对比条 */
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      background: #eef0f3;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+
+    /* 文本域 */
+    textarea.data-input {
+      width: 100%;
+      min-height: 190px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    /* 命名生成器输出框 */
+    .name-output {
+      background: #141926;
+      color: #6ce5b1;
+      padding: 16px 20px;
+      border-radius: 8px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 16px 0;
+    }
+
+    /* 汇报摘要框 */
+    .report-box {
+      background: #f8f9fb;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      white-space: pre-wrap;
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1f2329;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 999;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>AI 视频算力成本与投放效果追踪工具</h1>
+    <p>适用 Seedance 等企业账号 · 离线本地运行（数据不上传外网）· 算力账单 × 投放素材两表自动对撞</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-dark" onclick="loadDemoData()">一键加载演示数据</button>
+    <button class="btn btn-dark" onclick="exportSummaryCSV()">导出飞书汇总 CSV</button>
+    <button class="btn btn-primary" onclick="copyExecutiveReport()">复制给总裁的月报摘要</button>
+  </div>
+</header>
+
+<nav>
+  <button class="tab-btn active" data-tab="dashboard">1. 经营总览与对撞看板</button>
+  <button class="tab-btn" data-tab="import">2. 两表数据导入（账单 × 投放）</button>
+  <button class="tab-btn" data-tab="namer">3. 设计师素材命名生成器</button>
+  <button class="tab-btn" data-tab="feishu">4. 飞书多维表格与审批对接指南</button>
+</nav>
+
+<main>
+  <!-- 面板 1：经营看板 -->
+  <section id="panel-dashboard" class="panel active">
+    <div id="untagged-alert" class="alert alert-warn" style="display:none;">
+      <span id="untagged-text"></span>
+      <button class="btn btn-sm" onclick="switchTab('namer')">查看命名规范</button>
+    </div>
+
+    <div class="control-bar">
+      <div class="control-group">
+        <label>筛选项目：</label>
+        <select id="filter-project" onchange="renderAll()">
+          <option value="ALL">全部项目</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>起量消耗门槛(元)：</label>
+        <input type="number" id="cfg-scale-threshold" value="10000" step="1000" style="width:100px;" onchange="renderAll()" />
+      </div>
+      <div class="control-group">
+        <label>单条成片AI成本警戒线(元)：</label>
+        <input type="number" id="cfg-cost-limit" value="350" step="50" style="width:90px;" onchange="renderAll()" />
+      </div>
+      <div class="control-group">
+        <label>起量率及格线(%)：</label>
+        <input type="number" id="cfg-rate-limit" value="20" step="5" style="width:75px;" onchange="renderAll()" />
+      </div>
+    </div>
+
+    <!-- 核心 KPI -->
+    <div class="grid-4" id="kpi-container"></div>
+
+    <!-- AI vs 传统素材对比 -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">AI 参与素材 vs 传统非 AI 素材（效果对照表）</div>
+          <div class="card-sub">直接验证 Seedance 等工具到底有没有带来更强吸量能力与起量率</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="compare-table">
+          <thead>
+            <tr>
+              <th>素材类型</th>
+              <th class="num">投放成片数</th>
+              <th class="num">起量素材数</th>
+              <th class="num">起量率</th>
+              <th class="num">总买量消耗(元)</th>
+              <th class="num">消耗占比</th>
+              <th class="num">平均 CTR</th>
+              <th class="num">前3秒完播率</th>
+              <th class="num">平均 CPA(元)</th>
+              <th class="num">平均 D7 ROI</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 设计师个人算力 ROI 与下月加额审批表 -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">设计师算力投入产出榜 & 下月额度审批建议</div>
+          <div class="card-sub">按「企业子账号花费」与「实际投放素材结果」自动对撞，支撑 60% 基础 + 40% 加码审批</div>
+        </div>
+        <button class="btn btn-sm" onclick="exportSummaryCSV()">导出此表到飞书多维表格</button>
+      </div>
+      <div class="table-wrap">
+        <table id="designer-table">
+          <thead>
+            <tr>
+              <th>设计师</th>
+              <th>主负责项目</th>
+              <th class="num">月度额度(元)</th>
+              <th class="num">实际AI花费(元)</th>
+              <th class="num">AI有效成片数</th>
+              <th class="num">单条成片AI成本</th>
+              <th class="num">AI起量数 / 起量率</th>
+              <th class="num">AI素材总消耗(元)</th>
+              <th class="num">算力杠杆(消耗/费用)</th>
+              <th>红黄绿灯诊断</th>
+              <th>下月加额审批建议</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 自动生成的汇报摘要 -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">自动生成的《月度 AI 产能与 ROI 经营摘要》</div>
+          <div class="card-sub">可直接复制发给总裁或用于月度市场复盘会</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="copyExecutiveReport()">一键复制摘要</button>
+      </div>
+      <div id="executive-report" class="report-box"></div>
+    </div>
+  </section>
+
+  <!-- 面板 2：两表数据导入 -->
+  <section id="panel-import" class="panel">
+    <div class="alert alert-info">
+      <span><strong>零门槛导入：</strong>直接从 Excel / 飞书表格复制粘贴（自动识别制表符或逗号），或选择本地 CSV 文件上传。所有计算均在浏览器本地完成。</span>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-sm" onclick="downloadTemplate('cost')">下载表A空白模板</button>
+        <button class="btn btn-sm" onclick="downloadTemplate('ad')">下载表B空白模板</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- 表 A：企业账号消耗 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">表 A：企业账号月度算力消耗明细</div>
+            <div class="card-sub">列顺序：设计师, 所属项目, 基础额度(元), 追加额度(元), 实际AI花费(元)</div>
+          </div>
+          <input type="file" id="file-cost" accept=".csv,.txt" style="font-size:12px; width:170px;" onchange="handleFileUpload(event, 'cost-input')" />
+        </div>
+        <textarea id="cost-input" class="data-input" placeholder="从企业后台导出粘贴至此..."></textarea>
+      </div>
+
+      <!-- 表 B：投放后台素材数据 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">表 B：买量投放后台素材效果明细</div>
+            <div class="card-sub">列顺序：素材名称, 项目, 设计师(可留空自动解析), 总消耗(元), CTR(%), 前3秒完播率(%), CPA(元), D7_ROI(%)</div>
+          </div>
+          <input type="file" id="file-ad" accept=".csv,.txt" style="font-size:12px; width:170px;" onchange="handleFileUpload(event, 'ad-input')" />
+        </div>
+        <textarea id="ad-input" class="data-input" placeholder="从巨量/广点通等投放后台导出粘贴至此..."></textarea>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:12px; align-items:center;">
+      <button class="btn btn-primary" onclick="parseAndAnalyze()">运行两表对撞并刷新看板</button>
+      <button class="btn" onclick="loadDemoData()">恢复内置演示数据</button>
+      <span class="card-sub">提示：若表 B 的“设计师”列留空，系统会自动按规范文件名（如 <code>项目A_261229_AIHook_SD_张三_01.mp4</code>）提取 AI 类型、工具与设计师。</span>
+    </div>
+  </section>
+
+  <!-- 面板 3：设计师规范命名生成器 -->
+  <section id="panel-namer" class="panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">买量视频素材规范命名生成器（直接发给设计师使用）</div>
+          <div class="card-sub">统一命名后缀后，后台数据导出即可 100% 自动追踪 AI 占比与设计师个人产出，无需人工填报</div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:14px;">
+        <div>
+          <label class="kpi-label" style="display:block;">项目简称</label>
+          <input type="text" id="nm-project" value="项目A" style="width:100%;" oninput="updateGeneratedName()" />
+        </div>
+        <div>
+          <label class="kpi-label" style="display:block;">日期</label>
+          <input type="date" id="nm-date" style="width:100%;" oninput="updateGeneratedName()" />
+        </div>
+        <div>
+          <label class="kpi-label" style="display:block;">AI 介入程度</label>
+          <select id="nm-aitype" style="width:100%;" onchange="onAiTypeChange()">
+            <option value="AIHook">AIHook（AI做前3秒钩子/关键镜头）</option>
+            <option value="AIFull">AIFull（全AI视频生成）</option>
+            <option value="NoAI">NoAI（传统实录/剪辑，对照组）</option>
+          </select>
+        </div>
+        <div>
+          <label class="kpi-label" style="display:block;">主要 AI 工具</label>
+          <select id="nm-tool" style="width:100%;" onchange="updateGeneratedName()">
+            <option value="SD">SD（Seedance）</option>
+            <option value="KL">KL（可灵）</option>
+            <option value="RW">RW（Runway）</option>
+            <option value="OT">OT（其他AI工具）</option>
+            <option value="None">None（未使用AI）</option>
+          </select>
+        </div>
+        <div>
+          <label class="kpi-label" style="display:block;">设计师姓名</label>
+          <input type="text" id="nm-designer" value="张三" style="width:100%;" oninput="updateGeneratedName()" />
+        </div>
+        <div>
+          <label class="kpi-label" style="display:block;">版本 / 序号</label>
+          <input type="text" id="nm-ver" value="01" style="width:100%;" oninput="updateGeneratedName()" />
+        </div>
+      </div>
+
+      <div class="name-output">
+        <span id="generated-filename">项目A_261229_AIHook_SD_张三_01.mp4</span>
+        <button class="btn btn-primary btn-sm" onclick="copyGeneratedName()">一键复制文件名</button>
+      </div>
+
+      <div class="table-wrap" style="margin-top:16px;">
+        <table>
+          <thead>
+            <tr>
+              <th>标签代码</th>
+              <th>含义说明</th>
+              <th>典型适用场景</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-blue">AIHook</span></td>
+              <td>AI 辅助钩子 / 关键镜头</td>
+              <td>用 Seedance 做前 3 秒强吸睛开场、奇观特效片段，中后段接游戏实录或常规剪辑（通常 ROI 最高）</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-yellow">AIFull</span></td>
+              <td>全 AI 视频生成</td>
+              <td>整条买量视频主要由 AI 视频工具分段生成拼接而成</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-gray">NoAI</span></td>
+              <td>传统非 AI 素材</td>
+              <td>纯游戏内录、实拍或传统动画剪辑，作为同项目的效果对照组</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 面板 4：飞书对接指南 -->
+  <section id="panel-feishu" class="panel">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">如何与飞书多维表格 & 60/40 额度审批流无缝配合？</div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px; font-size:13.5px;">
+        <div>
+          <strong>第一步：在飞书审批建一条极简「AI 算力追加审批单」</strong>
+          <p class="card-sub" style="margin-top:4px; color:var(--text);">
+            审批单只设 4 个必填项：<code>所属项目</code>、<code>申请追加额度(积分/元)</code>、<code>近2周已交付投放AI成片数</code>、<code>对应素材编号或跑量截图</code>。<br>
+            审批流：设计师提交 → 市场组长初审（核对是否符合先图后视频 SOP）→ 你/管理员终审并充值。
+          </p>
+        </div>
+        <div>
+          <strong>第二步：每双周/月底跑一次本工具，一键导入飞书多维表格</strong>
+          <p class="card-sub" style="margin-top:4px; color:var(--text);">
+            下属从 Seedance 企业后台导出“成员消耗表”粘进本工具【表 A】，从投放后台导出“素材数据”粘进【表 B】→ 点击对撞 → 点右上角<strong>「导出飞书汇总 CSV」</strong> → 直接导入飞书多维表格《AI 产能与算力台账》中，配合高级权限让市场负责人看本部门、总裁看全盘。
+          </p>
+        </div>
+        <div>
+          <strong>第三步：配合本工具红黄绿灯规则，执行动态额度调整</strong>
+          <p class="card-sub" style="margin-top:4px; color:var(--text);">
+            • <span class="badge badge-green">高效标杆</span>：成本低于警戒线且起量率达标 → 下月优先批追加额度，并邀请在月度 20 分钟复盘会上分享工作流；<br>
+            • <span class="badge badge-yellow">观察优化</span>：成本略高或起量率偏低 → 提醒检查“先定图后生成”和适用场景；<br>
+            • <span class="badge badge-red">高耗低产</span>：花费偏高但几乎无起量素材或单条成本超警戒线 1.5 倍 → 暂缓追加额度，先由组长辅导优化 Prompt 与制作流程。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast">已复制</div>
+
+<script>
+  // ====== 状态数据 ======
+  let costRows = [];
+  let adRows = [];
+
+  // ====== 内置真实感游戏买量演示数据 ======
+  const DEMO_COST = `设计师\t所属项目\t基础额度(元)\t追加额度(元)\t实际AI花费(元)
+张三\t项目A\t2500\t1500\t3600
+李四\t项目A\t2500\t0\t2400
+王五\t项目B\t2500\t1000\t3300
+赵六\t项目B\t2500\t500\t2900
+陈七\t项目C\t2000\t0\t1800`;
+
+  const DEMO_AD = `素材名称\t项目\t设计师\t总消耗(元)\tCTR(%)\t前3秒完播率(%)\tCPA(元)\tD7_ROI(%)
+项目A_261202_AIHook_SD_张三_01.mp4\t项目A\t\t68500\t3.4\t52.1\t28.5\t21.4
+项目A_261205_AIHook_SD_张三_02.mp4\t项目A\t\t34200\t2.9\t48.6\t31.2\t19.8
+项目A_261208_AIHook_SD_张三_03.mp4\t项目A\t\t15800\t2.5\t44.0\t35.0\t17.5
+项目A_261210_AIFull_SD_张三_04.mp4\t项目A\t\t6200\t2.1\t39.2\t41.0\t14.2
+项目A_261212_AIHook_SD_张三_05.mp4\t项目A\t\t4100\t1.9\t37.5\t43.0\t13.8
+项目A_261215_AIHook_SD_张三_06.mp4\t项目A\t\t22900\t3.1\t49.5\t30.4\t20.2
+项目A_261218_AIHook_SD_张三_07.mp4\t项目A\t\t12400\t2.6\t45.3\t33.8\t18.1
+项目A_261220_AIHook_SD_张三_08.mp4\t项目A\t\t5100\t2.0\t38.1\t40.5\t15.0
+项目A_261222_AIHook_SD_张三_09.mp4\t项目A\t\t18700\t2.8\t46.2\t32.0\t19.0
+项目A_261224_AIHook_SD_张三_10.mp4\t项目A\t\t3600\t1.8\t35.4\t44.2\t12.9
+项目A_261225_AIHook_SD_张三_11.mp4\t项目A\t\t9200\t2.3\t41.0\t37.5\t16.4
+项目A_261227_AIHook_SD_张三_12.mp4\t项目A\t\t27500\t3.2\t50.4\t29.8\t20.8
+项目A_261204_AIFull_SD_李四_01.mp4\t项目A\t\t1800\t1.4\t29.0\t52.0\t10.2
+项目A_261209_AIFull_SD_李四_02.mp4\t项目A\t\t2300\t1.5\t31.2\t49.5\t11.0
+项目A_261216_AIFull_SD_李四_03.mp4\t项目A\t\t950\t1.2\t26.4\t58.0\t9.1
+项目A_261221_AIHook_SD_李四_04.mp4\t项目A\t\t3400\t1.7\t33.5\t46.2\t12.5
+项目A_261203_NoAI_None_张三_01.mp4\t项目A\t\t24500\t2.2\t36.0\t36.8\t18.5
+项目A_261211_NoAI_None_李四_02.mp4\t项目A\t\t14200\t2.0\t34.5\t38.5\t17.2
+项目A_261219_NoAI_None_李四_03.mp4\t项目A\t\t5800\t1.8\t32.1\t42.0\t15.4
+项目B_261203_AIHook_SD_王五_01.mp4\t项目B\t\t49200\t3.3\t51.0\t29.4\t22.1
+项目B_261207_AIHook_SD_王五_02.mp4\t项目B\t\t16400\t2.7\t45.8\t34.2\t18.9
+项目B_261211_AIHook_SD_王五_03.mp4\t项目B\t\t8300\t2.2\t40.5\t38.0\t16.2
+项目B_261214_AIFull_SD_王五_04.mp4\t项目B\t\t11500\t2.5\t43.2\t36.1\t17.4
+项目B_261218_AIHook_SD_王五_05.mp4\t项目B\t\t4900\t1.9\t36.8\t42.5\t14.5
+项目B_261221_AIHook_SD_王五_06.mp4\t项目B\t\t21000\t2.9\t47.4\t31.8\t19.6
+项目B_261225_AIHook_SD_王五_07.mp4\t项目B\t\t6200\t2.1\t39.0\t40.1\t15.2
+项目B_261227_AIHook_SD_王五_08.mp4\t项目B\t\t3800\t1.8\t35.1\t43.8\t13.9
+项目B_261205_AIFull_SD_赵六_01.mp4\t项目B\t\t4200\t1.6\t32.0\t48.0\t11.8
+项目B_261210_AIFull_SD_赵六_02.mp4\t项目B\t\t2900\t1.5\t30.4\t50.2\t10.9
+项目B_261215_AIHook_SD_赵六_03.mp4\t项目B\t\t11200\t2.4\t42.1\t37.0\t16.8
+项目B_261220_AIFull_SD_赵六_04.mp4\t项目B\t\t1600\t1.3\t27.5\t54.5\t9.8
+项目B_261226_AIFull_SD_赵六_05.mp4\t项目B\t\t2100\t1.4\t28.8\t52.1\t10.4
+项目B_261206_NoAI_None_王五_01.mp4\t项目B\t\t19800\t2.1\t35.2\t37.5\t18.0
+项目B_261216_NoAI_None_赵六_02.mp4\t项目B\t\t6400\t1.7\t31.5\t43.2\t14.9
+项目C_261208_AIHook_SD_陈七_01.mp4\t项目C\t\t14500\t2.6\t44.5\t35.2\t18.2
+项目C_261214_AIHook_SD_陈七_02.mp4\t项目C\t\t7200\t2.2\t39.8\t39.0\t16.0
+项目C_261219_AIHook_SD_陈七_03.mp4\t项目C\t\t4300\t1.9\t36.4\t42.1\t14.8
+项目C_261224_AIHook_SD_陈七_04.mp4\t项目C\t\t3800\t1.8\t34.9\t43.5\t14.1
+项目C_261226_AIHook_SD_陈七_05.mp4\t项目C\t\t12100\t2.5\t43.0\t36.4\t17.6
+项目C_261212_NoAI_None_陈七_01.mp4\t项目C\t\t11200\t2.0\t34.0\t39.2\t16.5`;
+
+  // ====== 工具函数 ======
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+  }
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  function num(val) {
+    if (val === null || val === undefined) return 0;
+    const cleaned = String(val).replace(/[¥￥,%元\s]/g, '');
+    const n = parseFloat(cleaned);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function fmtMoney(n) {
+    return '¥' + Math.round(n).toLocaleString('zh-CN');
+  }
+
+  function fmtPct(n) {
+    return (isFinite(n) ? n.toFixed(1) : '0.0') + '%';
+  }
+
+  // 解析分隔文本（兼容 Excel/飞书 Tab 粘贴 & 标准 CSV）
+  function parseDelimitedText(text) {
+    const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lines.length < 2) return [];
+    const delimiter = lines[0].includes('\t') ? '\t' : ',';
+    const parseLine = (line) => {
+      if (delimiter === '\t') return line.split('\t').map(s => s.trim());
+      const result = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === ',' && !inQuotes) { result.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      result.push(cur.trim());
+      return result;
+    };
+    return lines.slice(1).map(parseLine);
+  }
+
+  // 自动解析规范文件名：项目名_日期_AI类型_工具_设计师_版本.mp4
+  function parseMaterialName(name) {
+    const base = String(name || '').replace(/\.[^.]+$/, '');
+    let aiType = '未打标';
+    if (/AI_?Hook/i.test(base)) aiType = 'AIHook';
+    else if (/AI_?Full/i.test(base)) aiType = 'AIFull';
+    else if (/No_?AI/i.test(base)) aiType = 'NoAI';
+
+    let tool = '未知';
+    if (/_SD_/i.test(base)) tool = 'Seedance';
+    else if (/_KL_/i.test(base)) tool = '可灵';
+    else if (/_RW_/i.test(base)) tool = 'Runway';
+    else if (/_None_/i.test(base)) tool = '无AI';
+
+    const parts = base.split('_');
+    // 标准6段：0项目 1日期 2AI类型 3工具 4设计师 5版本
+    let designer = '';
+    if (parts.length >= 5) {
+      designer = parts[4];
+    }
+    return { aiType, tool, designer };
+  }
+
+  function parseAndAnalyze() {
+    const rawCost = parseDelimitedText(document.getElementById('cost-input').value);
+    const rawAd = parseDelimitedText(document.getElementById('ad-input').value);
+
+    costRows = rawCost.map(r => ({
+      designer: (r[0] || '').trim(),
+      project: (r[1] || '未分组').trim(),
+      baseQuota: num(r[2]),
+      extraQuota: num(r[3]),
+      actualCost: num(r[4])
+    })).filter(r => r.designer);
+
+    adRows = rawAd.map(r => {
+      const name = (r[0] || '').trim();
+      const parsed = parseMaterialName(name);
+      return {
+        name,
+        project: (r[1] || '未分组').trim(),
+        designer: (r[2] || '').trim() || parsed.designer || '未识别',
+        aiType: parsed.aiType,
+        tool: parsed.tool,
+        spend: num(r[3]),
+        ctr: num(r[4]),
+        play3s: num(r[5]),
+        cpa: num(r[6]),
+        roi7: num(r[7])
+      };
+    }).filter(r => r.name);
+
+    // 刷新项目下拉框
+    const projects = new Set(['ALL']);
+    costRows.forEach(r => projects.add(r.project));
+    adRows.forEach(r => projects.add(r.project));
+    const sel = document.getElementById('filter-project');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    projects.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p;
+      opt.textContent = p === 'ALL' ? '全部项目' : p;
+      sel.appendChild(opt);
+    });
+    if (projects.has(prev)) sel.value = prev;
+
+    renderAll();
+    switchTab('dashboard');
+    showToast(`两表对撞完成：已读取 ${costRows.length} 条算力账单、${adRows.length} 条投放素材`);
+  }
+
+  function computeMetrics() {
+    const proj = document.getElementById('filter-project').value;
+    const scaleThreshold = num(document.getElementById('cfg-scale-threshold').value) || 10000;
+    const costLimit = num(document.getElementById('cfg-cost-limit').value) || 350;
+    const rateLimit = num(document.getElementById('cfg-rate-limit').value) || 20;
+
+    const fCost = proj === 'ALL' ? costRows : costRows.filter(r => r.project === proj);
+    const fAd = proj === 'ALL' ? adRows : adRows.filter(r => r.project === proj);
+
+    const totalAiCost = fCost.reduce((s, r) => s + r.actualCost, 0);
+    const totalQuota = fCost.reduce((s, r) => s + r.baseQuota + r.extraQuota, 0);
+
+    const aiAds = fAd.filter(r => r.aiType === 'AIHook' || r.aiType === 'AIFull');
+    const noAiAds = fAd.filter(r => r.aiType === 'NoAI');
+    const untaggedAds = fAd.filter(r => r.aiType === '未打标');
+
+    const totalSpend = fAd.reduce((s, r) => s + r.spend, 0);
+    const aiSpend = aiAds.reduce((s, r) => s + r.spend, 0);
+    const aiScaled = aiAds.filter(r => r.spend >= scaleThreshold).length;
+    const noAiScaled = noAiAds.filter(r => r.spend >= scaleThreshold).length;
+
+    const avgCostPerVideo = aiAds.length > 0 ? totalAiCost / aiAds.length : 0;
+    const aiScaleRate = aiAds.length > 0 ? (aiScaled / aiAds.length) * 100 : 0;
+    const noAiScaleRate = noAiAds.length > 0 ? (noAiScaled / noAiAds.length) * 100 : 0;
+    const aiSpendShare = totalSpend > 0 ? (aiSpend / totalSpend) * 100 : 0;
+    const overallLeverage = totalAiCost > 0 ? aiSpend / totalAiCost : 0;
+
+    // 按类型汇总对比
+    const groups = [
+      { key: 'AIHook', label: 'AI 钩子/关键镜头 (AIHook)', badge: 'badge-blue' },
+      { key: 'AIFull', label: '全 AI 视频生成 (AIFull)', badge: 'badge-yellow' },
+      { key: 'NoAI', label: '传统非 AI 素材 (NoAI 对照)', badge: 'badge-gray' }
+    ];
+    if (untaggedAds.length > 0) {
+      groups.push({ key: '未打标', label: '未按规范打标素材', badge: 'badge-red' });
+    }
+
+    const compareStats = groups.map(g => {
+      const list = fAd.filter(r => r.aiType === g.key);
+      const count = list.length;
+      const scaled = list.filter(r => r.spend >= scaleThreshold).length;
+      const spend = list.reduce((s, r) => s + r.spend, 0);
+      const avg = (field) => count ? list.reduce((s, r) => s + r[field], 0) / count : 0;
+      return {
+        ...g,
+        count,
+        scaled,
+        scaleRate: count ? (scaled / count) * 100 : 0,
+        spend,
+        spendShare: totalSpend ? (spend / totalSpend) * 100 : 0,
+        ctr: avg('ctr'),
+        play3s: avg('play3s'),
+        cpa: avg('cpa'),
+        roi7: avg('roi7')
+      };
+    });
+
+    // 按设计师对撞汇总
+    const designerMap = new Map();
+    fCost.forEach(c => {
+      if (!designerMap.has(c.designer)) {
+        designerMap.set(c.designer, {
+          designer: c.designer,
+          project: c.project,
+          quota: 0,
+          baseQuota: 0,
+          actualCost: 0,
+          aiCount: 0,
+          aiScaled: 0,
+          aiSpend: 0
+        });
+      }
+      const d = designerMap.get(c.designer);
+      d.quota += c.baseQuota + c.extraQuota;
+      d.baseQuota += c.baseQuota;
+      d.actualCost += c.actualCost;
+    });
+
+    aiAds.forEach(a => {
+      if (!designerMap.has(a.designer)) {
+        designerMap.set(a.designer, {
+          designer: a.designer,
+          project: a.project,
+          quota: 0,
+          baseQuota: 0,
+          actualCost: 0,
+          aiCount: 0,
+          aiScaled: 0,
+          aiSpend: 0
+        });
+      }
+      const d = designerMap.get(a.designer);
+      d.aiCount += 1;
+      if (a.spend >= scaleThreshold) d.aiScaled += 1;
+      d.aiSpend += a.spend;
+    });
+
+    const designerStats = Array.from(designerMap.values()).map(d => {
+      const unitCost = d.aiCount > 0 ? d.actualCost / d.aiCount : Infinity;
+      const scaleRate = d.aiCount > 0 ? (d.aiScaled / d.aiCount) * 100 : 0;
+      const leverage = d.actualCost > 0 ? d.aiSpend / d.actualCost : 0;
+
+      let status = 'yellow', statusText = '🟡 观察优化', advice = '核查“先定图后生成”流程，优化适用场景';
+      if (d.aiCount > 0 && unitCost <= costLimit && scaleRate >= rateLimit) {
+        status = 'green';
+        statusText = '🟢 高效标杆';
+        advice = '优先批准下月加额，建议在复盘会分享工作流';
+      } else if ((d.actualCost >= (d.baseQuota * 0.6 || 1500) && d.aiScaled === 0) || unitCost > costLimit * 1.5) {
+        status = 'red';
+        statusText = '🔴 高耗低产';
+        advice = '暂缓追加额度，先由组长排查废片率与抽卡习惯';
+      }
+
+      return { ...d, unitCost, scaleRate, leverage, status, statusText, advice };
+    }).sort((a, b) => b.aiSpend - a.aiSpend);
+
+    return {
+      proj, scaleThreshold, costLimit, rateLimit,
+      totalAiCost, totalQuota, aiAdsCount: aiAds.length, untaggedCount: untaggedAds.length,
+      avgCostPerVideo, aiScaleRate, noAiScaleRate, aiSpend, totalSpend, aiSpendShare, overallLeverage,
+      compareStats, designerStats
+    };
+  }
+
+  function renderAll() {
+    const m = computeMetrics();
+
+    // 未打标提醒
+    const alertEl = document.getElementById('untagged-alert');
+    if (m.untaggedCount > 0) {
+      alertEl.style.display = 'flex';
+      document.getElementById('untagged-text').textContent =
+        `检测到 ${m.untaggedCount} 条投放素材未按规范添加 AIHook / AIFull / NoAI 标签，可能影响统计准确性，建议提醒市场部统一命名。`;
+    } else {
+      alertEl.style.display = 'none';
+    }
+
+    // 渲染 KPI
+    const costColor = m.avgCostPerVideo > m.costLimit ? 'color:var(--red)' : 'color:var(--green)';
+    const rateDiff = m.aiScaleRate - m.noAiScaleRate;
+    const rateDiffText = `${rateDiff >= 0 ? '高于' : '低于'}传统素材 ${Math.abs(rateDiff).toFixed(1)}%`;
+
+    document.getElementById('kpi-container').innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">当月 AI 算力总花费 / 总配额</div>
+        <div class="kpi-value">${fmtMoney(m.totalAiCost)}</div>
+        <div class="kpi-desc">预算使用率 ${fmtPct(m.totalQuota ? (m.totalAiCost / m.totalQuota) * 100 : 0)} · 交付有效 AI 成片 <strong>${m.aiAdsCount}</strong> 条</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">单条有效成片 AI 算力成本</div>
+        <div class="kpi-value" style="${costColor}">${m.aiAdsCount ? fmtMoney(m.avgCostPerVideo) : '—'}</div>
+        <div class="kpi-desc">警戒线：${fmtMoney(m.costLimit)} / 条（超过说明抽卡废片率偏高）</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">AI 素材起量率（消耗 ≥ ${fmtMoney(m.scaleThreshold)}）</div>
+        <div class="kpi-value kpi-highlight">${fmtPct(m.aiScaleRate)}</div>
+        <div class="kpi-desc">传统 NoAI 基准：${fmtPct(m.noAiScaleRate)}（${rateDiffText}）</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">AI 素材总消耗占比 / 算力杠杆</div>
+        <div class="kpi-value">${fmtPct(m.aiSpendShare)}</div>
+        <div class="kpi-desc">AI 带来消耗 ${fmtMoney(m.aiSpend)} · 每 1 元算力撬动 <strong>${m.overallLeverage.toFixed(1)} 元</strong>买量消耗</div>
+      </div>
+    `;
+
+    // 渲染对比表
+    const cmpBody = document.querySelector('#compare-table tbody');
+    cmpBody.innerHTML = m.compareStats.map(g => `
+      <tr>
+        <td><span class="badge ${g.badge}">${g.label}</span></td>
+        <td class="num">${g.count}</td>
+        <td class="num">${g.scaled}</td>
+        <td class="num"><strong>${fmtPct(g.scaleRate)}</strong></td>
+        <td class="num">${fmtMoney(g.spend)}</td>
+        <td class="num">${fmtPct(g.spendShare)}</td>
+        <td class="num">${fmtPct(g.ctr)}</td>
+        <td class="num">${fmtPct(g.play3s)}</td>
+        <td class="num">${g.cpa ? '¥' + g.cpa.toFixed(1) : '—'}</td>
+        <td class="num">${fmtPct(g.roi7)}</td>
+      </tr>
+    `).join('');
+
+    // 渲染设计师对撞表
+    const desBody = document.querySelector('#designer-table tbody');
+    desBody.innerHTML = m.designerStats.map(d => {
+      const badgeCls = d.status === 'green' ? 'badge-green' : (d.status === 'red' ? 'badge-red' : 'badge-yellow');
+      const unitStr = isFinite(d.unitCost) ? fmtMoney(d.unitCost) : '无有效成片';
+      return `
+        <tr>
+          <td><strong>${d.designer}</strong></td>
+          <td>${d.project}</td>
+          <td class="num">${fmtMoney(d.quota)}</td>
+          <td class="num">${fmtMoney(d.actualCost)}</td>
+          <td class="num">${d.aiCount}</td>
+          <td class="num" style="${d.unitCost > m.costLimit ? 'color:var(--red);font-weight:600;' : ''}">${unitStr}</td>
+          <td class="num">${d.aiScaled} 条 / <strong>${fmtPct(d.scaleRate)}</strong></td>
+          <td class="num">${fmtMoney(d.aiSpend)}</td>
+          <td class="num">${d.leverage.toFixed(1)}x</td>
+          <td><span class="badge ${badgeCls}">${d.statusText}</span></td>
+          <td style="white-space:normal; min-width:210px; color:var(--muted);">${d.advice}</td>
+        </tr>
+      `;
+    }).join('');
+
+    // 渲染总裁汇报摘要
+    const hookStat = m.compareStats.find(x => x.key === 'AIHook') || {};
+    const fullStat = m.compareStats.find(x => x.key === 'AIFull') || {};
+    const noAiStat = m.compareStats.find(x => x.key === 'NoAI') || {};
+    const greens = m.designerStats.filter(d => d.status === 'green').map(d => d.designer);
+    const reds = m.designerStats.filter(d => d.status === 'red').map(d => `${d.designer}(花费${fmtMoney(d.actualCost)}/单条${isFinite(d.unitCost)?fmtMoney(d.unitCost):'无成片'}/起量${d.aiScaled}条)`);
+
+    const scopeLabel = m.proj === 'ALL' ? '市场部全盘' : `【${m.proj}】`;
+    const report =
+`【${scopeLabel} AI 视频工具（Seedance 等）月度算力与投放效果经营摘要】
+1. 投入与产能总账：
+   - 本期 AI 算力实际花费 ${fmtMoney(m.totalAiCost)}，共交付有效投放 AI 成片 ${m.aiAdsCount} 条，平均单条有效成片 AI 成本 ${m.aiAdsCount ? fmtMoney(m.avgCostPerVideo) : '—'}（警戒线 ${fmtMoney(m.costLimit)}）。
+   - AI 参与素材累计跑出买量消耗 ${fmtMoney(m.aiSpend)}，占大盘消耗 ${fmtPct(m.aiSpendShare)}，算力撬动杠杆 ${m.overallLeverage.toFixed(1)}x。
+2. 投放效果对照（AI vs 传统素材）：
+   - AI 钩子素材（AIHook）：起量率 ${fmtPct(hookStat.scaleRate || 0)}，前3秒完播率 ${fmtPct(hookStat.play3s || 0)}，D7 ROI ${fmtPct(hookStat.roi7 || 0)}；
+   - 全 AI 素材（AIFull）：起量率 ${fmtPct(fullStat.scaleRate || 0)}，前3秒完播率 ${fmtPct(fullStat.play3s || 0)}，D7 ROI ${fmtPct(fullStat.roi7 || 0)}；
+   - 传统对照组（NoAI）：起量率 ${fmtPct(noAiStat.scaleRate || 0)}，前3秒完播率 ${fmtPct(noAiStat.play3s || 0)}，D7 ROI ${fmtPct(noAiStat.roi7 || 0)}。
+3. 额度配置与管理动作建议：
+   - 🟢 高效标杆（建议倾斜下月加额并沉淀经验）：${greens.length ? greens.join('、') : '暂无'}；
+   - 🔴 高耗低产（建议暂缓加额、复盘工作流与废片率）：${reds.length ? reds.join('；') : '暂无'}。`;
+
+    document.getElementById('executive-report').textContent = report;
+  }
+
+  function loadDemoData() {
+    document.getElementById('cost-input').value = DEMO_COST;
+    document.getElementById('ad-input').value = DEMO_AD;
+    parseAndAnalyze();
+  }
+
+  function handleFileUpload(e, targetId) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      document.getElementById(targetId).value = ev.target.result;
+      showToast(`已载入文件：${file.name}，请点击“运行两表对撞”`);
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  function downloadCSV(filename, content) {
+    const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  function downloadTemplate(type) {
+    if (type === 'cost') {
+      downloadCSV('表A_企业账号月度消耗模板.csv', '设计师,所属项目,基础额度(元),追加额度(元),实际AI花费(元)\n张三,项目A,2500,1000,3200');
+    } else {
+      downloadCSV('表B_投放后台素材效果模板.csv', '素材名称,项目,设计师,总消耗(元),CTR(%),前3秒完播率(%),CPA(元),D7_ROI(%)\n项目A_261229_AIHook_SD_张三_01.mp4,项目A,,25000,3.1,49.5,30.2,19.8');
+    }
+    showToast('模板已开始下载');
+  }
+
+  function exportSummaryCSV() {
+    const m = computeMetrics();
+    const header = '设计师,主负责项目,月度额度(元),实际AI花费(元),AI有效成片数,单条成片AI成本(元),AI起量素材数,AI起量率(%),AI素材总消耗(元),算力杠杆,诊断状态,下月加额建议';
+    const lines = m.designerStats.map(d => [
+      d.designer, d.project, d.quota, d.actualCost, d.aiCount,
+      isFinite(d.unitCost) ? d.unitCost.toFixed(1) : '无有效成片',
+      d.aiScaled, d.scaleRate.toFixed(1), d.aiSpend, d.leverage.toFixed(1),
+      d.statusText, `"${d.advice}"`
+    ].join(','));
+    downloadCSV('AI视频算力与投放对撞汇总_飞书导入版.csv', [header, ...lines].join('\n'));
+    showToast('已导出飞书兼容 CSV 文件');
+  }
+
+  function copyExecutiveReport() {
+    const text = document.getElementById('executive-report').textContent;
+    navigator.clipboard.writeText(text).then(() => showToast('已复制总裁月报摘要，可直接粘贴到飞书'));
+  }
+
+  // ====== 命名生成器 ======
+  function onAiTypeChange() {
+    const aiType = document.getElementById('nm-aitype').value;
+    const toolSel = document.getElementById('nm-tool');
+    if (aiType === 'NoAI') toolSel.value = 'None';
+    else if (toolSel.value === 'None') toolSel.value = 'SD';
+    updateGeneratedName();
+  }
+
+  function updateGeneratedName() {
+    const p = (document.getElementById('nm-project').value || '项目A').trim();
+    const dRaw = document.getElementById('nm-date').value || '2026-12-29';
+    const dStr = dRaw.replace(/-/g, '').slice(2); // YYMMDD
+    const ai = document.getElementById('nm-aitype').value;
+    const tool = document.getElementById('nm-tool').value;
+    const designer = (document.getElementById('nm-designer').value || '姓名').trim();
+    const ver = (document.getElementById('nm-ver').value || '01').trim();
+    document.getElementById('generated-filename').textContent = `${p}_${dStr}_${ai}_${tool}_${designer}_${ver}.mp4`;
+  }
+
+  function copyGeneratedName() {
+    const name = document.getElementById('generated-filename').textContent;
+    navigator.clipboard.writeText(name).then(() => showToast('已复制标准素材名：' + name));
+  }
+
+  // ====== 初始化 ======
+  (function init() {
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById('nm-date').value = today;
+    updateGeneratedName();
+    loadDemoData();
+  })();
+</script>
+</body>
+</html>
